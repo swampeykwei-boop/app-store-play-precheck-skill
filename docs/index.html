@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>App Store + Google Play precheck</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a222c;
+      --line: #2c3846;
+      --text: #e8eef4;
+      --muted: #9aabbc;
+      --accent: #6cb6ff;
+      --ok: #3dd68c;
+      --warn: #e6b450;
+      --bad: #f07178;
+      --chip: #243140;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header, main, footer { max-width: 980px; margin: 0 auto; padding: 1.25rem; }
+    header { padding-bottom: 0; }
+    h1 { font-size: 1.45rem; margin: 0 0 0.35rem; }
+    h2 { font-size: 1.1rem; margin: 0 0 0.75rem; }
+    p.lead { color: var(--muted); margin: 0 0 1rem; }
+    nav { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.75rem 0 0; }
+    nav a {
+      color: var(--text);
+      text-decoration: none;
+      background: var(--chip);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0.2rem 0.7rem;
+      font-size: 0.85rem;
+    }
+    section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 1rem 1.1rem 1.15rem;
+      margin: 1rem 0;
+    }
+    label.row {
+      display: flex;
+      gap: 0.6rem;
+      align-items: flex-start;
+      padding: 0.35rem 0;
+      border-bottom: 1px solid #223040;
+    }
+    label.row:last-child { border-bottom: 0; }
+    label.row input { margin-top: 0.3rem; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .grid { display: grid; gap: 0.75rem; }
+    @media (min-width: 720px) {
+      .grid.two { grid-template-columns: 1fr 1fr; }
+    }
+    textarea, input[type="text"], input[type="date"], input[type="number"] {
+      width: 100%;
+      background: #101820;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0.55rem 0.65rem;
+      font: inherit;
+    }
+    textarea { min-height: 7rem; resize: vertical; }
+    button {
+      background: var(--accent);
+      color: #06203a;
+      border: 0;
+      border-radius: 8px;
+      padding: 0.45rem 0.8rem;
+      font: inherit;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: var(--chip);
+      color: var(--text);
+      border: 1px solid var(--line);
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+    .meter { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.6rem 0; }
+    .pill {
+      background: var(--chip);
+      border-radius: 999px;
+      padding: 0.15rem 0.65rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .ok { color: var(--ok); }
+    .warn { color: var(--warn); }
+    .bad { color: var(--bad); }
+    pre {
+      background: #101820;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0.75rem;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+    .progress { font-variant-numeric: tabular-nums; color: var(--muted); }
+    footer { color: var(--muted); font-size: 0.85rem; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>App Store + Google Play precheck</h1>
+    <p class="lead">Zero-dependency static tool. Checklist state stays in this browser (<code>localStorage</code>). Not a substitute for Play Console or App Store Connect.</p>
+    <nav>
+      <a href="#play">Play checklist</a>
+      <a href="#apple">App Store checklist</a>
+      <a href="#keywords">Keywords</a>
+      <a href="#schedule">12×14 schedule</a>
+      <a href="#shots">Screenshots</a>
+      <a href="#export">Export</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="play">
+      <h2>Google Play checklist</h2>
+      <p class="progress" id="playProgress"></p>
+      <div id="playList"></div>
+    </section>
+
+    <section id="apple">
+      <h2>App Store checklist</h2>
+      <p class="progress" id="appleProgress"></p>
+      <div id="appleList"></div>
+    </section>
+
+    <section id="keywords">
+      <h2>App Store keywords — 100 UTF-8 bytes + dedupe</h2>
+      <p class="muted">Connect Help says up to 100 <em>bytes</em>. Product-page docs say 100 <em>characters</em>. This counter fails either budget. Commas separate tokens; spaces after commas are stripped on dedupe. Each keyword should be longer than two characters.</p>
+      <textarea id="kwIn" spellcheck="false" placeholder="notes,todo,offline,sync"></textarea>
+      <div class="meter" id="kwMeter"></div>
+      <div class="actions">
+        <button type="button" id="kwDedupe">Dedupe and normalize</button>
+        <button type="button" class="secondary" id="kwCopy">Copy field</button>
+      </div>
+      <p class="muted" id="kwNotes"></p>
+    </section>
+
+    <section id="schedule">
+      <h2>Google Play 12 × 14 closed-testing schedule</h2>
+      <p class="muted">Personal accounts created after 13 Nov 2023: at apply time, at least 12 testers must have been opted in continuously for the preceding 14 days. Opt-out restarts that tester. This helper uses the date the <strong>12th still-opted-in tester</strong> accepted.</p>
+      <div class="grid two">
+        <div>
+          <label for="optInDate">Day the 12th qualifying tester opted in</label>
+          <input type="date" id="optInDate">
+        </div>
+        <div>
+          <label for="testerCount">Currently opted-in testers</label>
+          <input type="number" id="testerCount" min="0" step="1" value="12">
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" id="schedRun">Compute dates</button>
+      </div>
+      <pre id="schedOut">Pick the opt-in date and compute.</pre>
+    </section>
+
+    <section id="shots">
+      <h2>Screenshot aspect and Play format</h2>
+      <p class="muted">Pack rule: long side ≤ short side × 2. Play Help (English, phone/tablet) currently allows up to 2.3×; some locales still say 2×. 9:16 always passes both. Also checks 320–3840 px sides and PNG alpha (Play screenshots: JPEG or 24-bit PNG, no alpha).</p>
+      <input type="file" id="shotFile" accept="image/png,image/jpeg">
+      <pre id="shotOut">Choose a PNG or JPEG.</pre>
+    </section>
+
+    <section id="export">
+      <h2>Markdown export</h2>
+      <div class="actions">
+        <button type="button" id="exportBtn">Export checklists</button>
+        <button type="button" class="secondary" id="resetBtn">Clear saved checks</button>
+      </div>
+      <pre id="exportOut">Export writes a Markdown snapshot of both lists.</pre>
+    </section>
+  </main>
+
+  <footer>
+    MIT · App Store Play Precheck Skill · local only · re-read official Help if a limit moved
+  </footer>
+
+  <script>
+  (function () {
+    "use strict";
+
+    var PLAY_KEY = "aspps-play-v1";
+    var APPLE_KEY = "aspps-apple-v1";
+
+    var PLAY_ITEMS = [
+      { id: "p-aab", text: "Release AAB signed; versionCode higher than every prior upload" },
+      { id: "p-target", text: "targetSdk meets current Play floor (API 36 for new phone apps/updates as of 31 Aug 2026)" },
+      { id: "p-setup", text: "App setup complete: privacy policy, ads, content rating, target audience, store listing" },
+      { id: "p-closed", text: "Closed track running (internal testing does not replace it)" },
+      { id: "p-12", text: "≥12 testers opted in continuously for the preceding 14 days as of apply day" },
+      { id: "p-optin", text: "Each counted tester opened the opt-in URL; opt-outs restarted and were replaced" },
+      { id: "p-feedback", text: "Feedback log exists; at least one closed-track update responded to testers" },
+      { id: "p-form", text: "Production-access answers drafted for all three question groups" },
+      { id: "p-manifest", text: "Merged manifest reviewed; unused SDK permissions removed" },
+      { id: "p-sms", text: "No READ_SMS/RECEIVE_SMS for OTP (SMS Retriever or User Consent instead)" },
+      { id: "p-decl", text: "Sensitive permissions declaration filed when required (location, all-files, QUERY_ALL_PACKAGES, SMS, …)" },
+      { id: "p-a11y", text: "isAccessibilityTool only if the app is an accessibility tool; listener/accessibility justified" },
+      { id: "p-protect", text: "Release SHA-256 recorded; sideload Protect risk reviewed" },
+      { id: "p-safety", text: "Data safety form matches first-party code and every SDK; deletion URL if accounts exist" },
+      { id: "p-shots", text: "Phone screenshots: 2–8, JPEG or 24-bit PNG no alpha, sides 320–3840, ratio checked" },
+      { id: "p-icon", text: "Store icon 32-bit PNG with alpha, 512×512; feature graphic 1024×500 no alpha" },
+      { id: "p-login", text: "App access credentials work on a clean device if login is required" },
+      { id: "p-plr", text: "Pre-launch report: no crash loop or missing resources on tested devices" }
+    ];
+
+    var APPLE_ITEMS = [
+      { id: "a-build", text: "Release archive; bundle ID / version / build match Connect; capabilities match entitlements" },
+      { id: "a-kw-bytes", text: "Keywords recounted: UTF-8 bytes ≤ 100 and characters ≤ 100, per localization" },
+      { id: "a-kw-dedupe", text: "Keywords deduped; no spaces after commas; no name/subtitle repeats; tokens > 2 characters" },
+      { id: "a-kw-legal", text: "No competitor, celebrity, or irrelevant trademarked tokens in keywords" },
+      { id: "a-42", text: "Guideline 4.2: native utility beyond a repackaged website; 5-line note in Review Notes" },
+      { id: "a-43", text: "Guideline 4.3: one Bundle ID per product; saturated category has a meaningful difference" },
+      { id: "a-demo", text: "Non-expiring demo account (and SSO creds) filled when login exists" },
+      { id: "a-notes", text: "Review notes ≤ 4000 UTF-8 bytes; contact phone uses +country form" },
+      { id: "a-privacy", text: "Privacy nutrition label covers app + third-party SDKs; tracking/ATT consistent" },
+      { id: "a-manifest", text: "PrivacyInfo.xcprivacy and required-reason APIs present; purpose strings match prompts" },
+      { id: "a-policy", text: "Privacy policy URL loads over HTTPS and matches the label" },
+      { id: "a-delete", text: "In-app account deletion exists if the app creates accounts" },
+      { id: "a-age", text: "Age rating questionnaire complete, including Shared Location and Dating and Relationships" },
+      { id: "a-age-2027", text: "2027 deadline noted: all apps must finish the new descriptors by 12 Jan 2027; Dating ⇒ 18+" },
+      { id: "a-shots", text: "Required screenshot slots filled for every enabled device class; UI matches the binary" },
+      { id: "a-iap", text: "Digital goods use IAP; restore purchases works; prices visible on the review build" },
+      { id: "a-device", text: "Clean-device launch on oldest supported OS; extra platforms (iPad/Mac) actually run" },
+      { id: "a-encrypt", text: "Export compliance / encryption question answered accurately" }
+    ];
+
+    function loadMap(key) {
+      try {
+        var raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : {};
+      } catch (err) {
+        return {};
+      }
+    }
+
+    function saveMap(key, map) {
+      localStorage.setItem(key, JSON.stringify(map));
+    }
+
+    function utf8Bytes(str) {
+      return new TextEncoder().encode(str).length;
+    }
+
+    function codePoints(str) {
+      return Array.from(str).length;
+    }
+
+    function renderList(containerId, progressId, items, storageKey) {
+      var box = document.getElementById(containerId);
+      var state = loadMap(storageKey);
+      box.innerHTML = "";
+      items.forEach(function (item) {
+        var label = document.createElement("label");
+        label.className = "row";
+        var input = document.createElement("input");
+        input.type = "checkbox";
+        input.checked = !!state[item.id];
+        input.addEventListener("change", function () {
+          state[item.id] = input.checked;
+          saveMap(storageKey, state);
+          updateProgress(progressId, items, state);
+        });
+        var span = document.createElement("span");
+        span.textContent = item.text;
+        label.appendChild(input);
+        label.appendChild(span);
+        box.appendChild(label);
+      });
+      updateProgress(progressId, items, state);
+    }
+
+    function updateProgress(progressId, items, state) {
+      var done = items.filter(function (item) { return !!state[item.id]; }).length;
+      document.getElementById(progressId).textContent = done + " / " + items.length + " checked";
+    }
+
+    function tokenizeKeywords(raw) {
+      return raw.split(",").map(function (part) {
+        return part.trim();
+      }).filter(function (part) {
+        return part.length > 0;
+      });
+    }
+
+    function analyzeKeywords(raw) {
+      var tokens = tokenizeKeywords(raw);
+      var seen = {};
+      var dupes = [];
+      var shortTokens = [];
+      tokens.forEach(function (token) {
+        var key = token.toLowerCase();
+        if (seen[key]) dupes.push(token);
+        seen[key] = true;
+        if (codePoints(token) <= 2) shortTokens.push(token);
+      });
+      var bytes = utf8Bytes(raw);
+      var chars = codePoints(raw);
+      return {
+        tokens: tokens,
+        dupes: dupes,
+        shortTokens: shortTokens,
+        bytes: bytes,
+        chars: chars,
+        byteOk: bytes <= 100,
+        charOk: chars <= 100,
+        spaceAfterComma: /,\s/.test(raw)
+      };
+    }
+
+    function renderKeywordMeter() {
+      var raw = document.getElementById("kwIn").value;
+      var info = analyzeKeywords(raw);
+      var meter = document.getElementById("kwMeter");
+      var notes = document.getElementById("kwNotes");
+      meter.innerHTML = "";
+      function pill(text, cls) {
+        var el = document.createElement("span");
+        el.className = "pill " + (cls || "");
+        el.textContent = text;
+        meter.appendChild(el);
+      }
+      pill(info.bytes + " UTF-8 bytes", info.byteOk ? "ok" : "bad");
+      pill(info.chars + " characters", info.charOk ? "ok" : "bad");
+      pill(info.tokens.length + " tokens", "");
+      var messages = [];
+      if (!info.byteOk) messages.push("Over 100 UTF-8 bytes (Connect reference budget).");
+      if (!info.charOk) messages.push("Over 100 characters (product-page budget).");
+      if (info.dupes.length) messages.push("Duplicate tokens: " + info.dupes.join(", "));
+      if (info.shortTokens.length) messages.push("Tokens with ≤2 characters: " + info.shortTokens.join(", "));
+      if (info.spaceAfterComma) messages.push("Spaces after commas waste the budget; run dedupe.");
+      if (!messages.length && raw.length) messages.push("Within both published budgets after this measurement. Still drop name/subtitle repeats manually.");
+      notes.textContent = messages.join(" ");
+      notes.className = "muted " + ((info.byteOk && info.charOk) ? "ok" : "bad");
+    }
+
+    function dedupeKeywords() {
+      var raw = document.getElementById("kwIn").value;
+      var tokens = tokenizeKeywords(raw);
+      var seen = {};
+      var out = [];
+      tokens.forEach(function (token) {
+        var key = token.toLowerCase();
+        if (seen[key]) return;
+        seen[key] = true;
+        out.push(token);
+      });
+      document.getElementById("kwIn").value = out.join(",");
+      renderKeywordMeter();
+    }
+
+    function addDays(isoDate, days) {
+      var parts = isoDate.split("-");
+      var dt = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
+      dt.setUTCDate(dt.getUTCDate() + days);
+      return dt.toISOString().slice(0, 10);
+    }
+
+    function runSchedule() {
+      var start = document.getElementById("optInDate").value;
+      var count = Number(document.getElementById("testerCount").value);
+      var out = document.getElementById("schedOut");
+      if (!start) {
+        out.textContent = "Choose the opt-in date of the 12th qualifying tester.";
+        return;
+      }
+      var day14 = addDays(start, 14);
+      var spare = addDays(start, 15);
+      var lines = [
+        "12th tester opted in: " + start,
+        "Earliest apply date (start + 14 days): " + day14,
+        "Safer apply date (one spare day): " + spare,
+        "Currently opted-in testers: " + count
+      ];
+      if (count < 12) {
+        lines.push("BLOCKED: fewer than 12 opted-in testers. Recruit replacements and wait for their own 14 continuous days.");
+      } else if (count < 15) {
+        lines.push("WARN: little buffer. One opt-out can drop you under 12. Aim for 15+.");
+      } else {
+        lines.push("Count buffer looks usable if those testers stay opted in through apply morning.");
+      }
+      lines.push("Recount on apply morning. A tester who left and returned starts a new 14-day clock.");
+      lines.push("Internal testers do not count. Open testing unlocks only after production access.");
+      out.textContent = lines.join("\n");
+    }
+
+    function pngHasAlpha(buffer) {
+      var bytes = new Uint8Array(buffer);
+      if (bytes.length < 29) return { png: false, alpha: false };
+      var sig = [137, 80, 78, 71, 13, 10, 26, 10];
+      for (var i = 0; i < 8; i += 1) {
+        if (bytes[i] !== sig[i]) return { png: false, alpha: false };
+      }
+      var colorType = bytes[25];
+      var alpha = colorType === 4 || colorType === 6;
+      var offset = 8;
+      while (offset + 8 <= bytes.length) {
+        var len = (bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3];
+        var type = String.fromCharCode(bytes[offset + 4], bytes[offset + 5], bytes[offset + 6], bytes[offset + 7]);
+        if (type === "tRNS") alpha = true;
+        if (type === "IEND") break;
+        offset += 12 + (len >>> 0);
+        if (len < 0) break;
+      }
+      return { png: true, alpha: alpha, colorType: colorType };
+    }
+
+    function inspectShot(file) {
+      var out = document.getElementById("shotOut");
+      out.textContent = "Reading " + file.name + "…";
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth;
+        var h = img.naturalHeight;
+        URL.revokeObjectURL(url);
+        var longSide = Math.max(w, h);
+        var shortSide = Math.min(w, h);
+        var ratio = shortSide ? (longSide / shortSide) : Infinity;
+        var reader = new FileReader();
+        reader.onload = function () {
+          var png = pngHasAlpha(reader.result);
+          var jpeg = file.type === "image/jpeg" || /\.jpe?g$/i.test(file.name);
+          var lines = [
+            "File: " + file.name,
+            "Pixels: " + w + " × " + h,
+            "Ratio long/short: " + ratio.toFixed(3),
+            "Pack rule long ≤ short×2: " + (longSide <= shortSide * 2 ? "PASS" : "FAIL"),
+            "Play Help 2.3× phone/tablet: " + (longSide <= shortSide * 2.3 ? "PASS" : "FAIL"),
+            "Min side ≥320 and max side ≤3840: " + (shortSide >= 320 && longSide <= 3840 ? "PASS" : "FAIL"),
+            "Size: " + file.size + " bytes (Play max 8 MB): " + (file.size <= 8 * 1024 * 1024 ? "PASS" : "FAIL")
+          ];
+          if (png.png) {
+            lines.push("PNG color type: " + png.colorType + "; alpha/tRNS: " + (png.alpha ? "YES — flatten to 24-bit PNG or JPEG for Play screenshots" : "no"));
+          } else if (jpeg) {
+            lines.push("JPEG: no alpha channel.");
+          } else {
+            lines.push("Unrecognized container; Play wants JPEG or 24-bit PNG.");
+          }
+          if (Math.abs(ratio - 16 / 9) < 0.02 || Math.abs(ratio - 9 / 16) < 0.02) {
+            lines.push("Shape note: close to 16:9 / 9:16, the recommended Play phone shape.");
+          }
+          out.textContent = lines.join("\n");
+        };
+        reader.readAsArrayBuffer(file);
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        out.textContent = "Could not decode image.";
+      };
+      img.src = url;
+    }
+
+    function exportMarkdown() {
+      var play = loadMap(PLAY_KEY);
+      var apple = loadMap(APPLE_KEY);
+      var lines = ["# Store precheck export", "", "Generated: " + new Date().toISOString(), "", "## Google Play", ""];
+      PLAY_ITEMS.forEach(function (item) {
+        lines.push("- [" + (play[item.id] ? "x" : " ") + "] " + item.text);
+      });
+      lines.push("", "## App Store", "");
+      APPLE_ITEMS.forEach(function (item) {
+        lines.push("- [" + (apple[item.id] ? "x" : " ") + "] " + item.text);
+      });
+      var kw = document.getElementById("kwIn").value;
+      if (kw) {
+        var info = analyzeKeywords(kw);
+        lines.push("", "## Keywords", "", "```", kw, "```", "", info.bytes + " UTF-8 bytes, " + info.chars + " characters");
+      }
+      var md = lines.join("\n");
+      document.getElementById("exportOut").textContent = md;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(md).catch(function () { /* clipboard may be blocked on file:// */ });
+      }
+    }
+
+    function resetChecks() {
+      localStorage.removeItem(PLAY_KEY);
+      localStorage.removeItem(APPLE_KEY);
+      renderList("playList", "playProgress", PLAY_ITEMS, PLAY_KEY);
+      renderList("appleList", "appleProgress", APPLE_ITEMS, APPLE_KEY);
+    }
+
+    renderList("playList", "playProgress", PLAY_ITEMS, PLAY_KEY);
+    renderList("appleList", "appleProgress", APPLE_ITEMS, APPLE_KEY);
+
+    document.getElementById("kwIn").addEventListener("input", renderKeywordMeter);
+    document.getElementById("kwDedupe").addEventListener("click", dedupeKeywords);
+    document.getElementById("kwCopy").addEventListener("click", function () {
+      var value = document.getElementById("kwIn").value;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(value);
+      }
+    });
+    document.getElementById("schedRun").addEventListener("click", runSchedule);
+    document.getElementById("shotFile").addEventListener("change", function (ev) {
+      var file = ev.target.files && ev.target.files[0];
+      if (file) inspectShot(file);
+    });
+    document.getElementById("exportBtn").addEventListener("click", exportMarkdown);
+    document.getElementById("resetBtn").addEventListener("click", resetChecks);
+    renderKeywordMeter();
+  }());
+  </script>
+</body>
+</html>
